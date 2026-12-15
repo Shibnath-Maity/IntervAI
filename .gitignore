@@ -30,3 +30,11 @@ coverage/
 
 # Temporary files
 *.tmp
+
+# Backend security
+.env
+.env.*
+!.env.example
+test-files/
+uploads/
+node_modules/
