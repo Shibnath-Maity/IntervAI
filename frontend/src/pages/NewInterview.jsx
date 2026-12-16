@@ -98,7 +98,7 @@ export default function NewInterview() {
     try {
       const interview = await createInterview({
         mode,
-        resumeName: needsResume ? file.name : null,
+      file: needsResume ? file : null,
         jobDescription: mode === "jd" ? trimmedJd : null,
         domain: mode === "general" ? domain : null,
         difficulty,

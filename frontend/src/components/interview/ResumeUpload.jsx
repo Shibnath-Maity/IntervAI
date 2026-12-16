@@ -8,7 +8,7 @@ function formatSize(bytes) {
 
 function validate(file) {
   const extension = file.name.split(".").pop()?.toLowerCase();
-  if (!RESUME_EXTENSIONS.includes(extension)) return "Please upload a PDF, DOC or DOCX file.";
+  if (!RESUME_EXTENSIONS.includes(extension)) return "Please upload a PDF or DOCX file.";
   if (file.size > MAX_RESUME_MB * 1024 * 1024) return `File is too large. The limit is ${MAX_RESUME_MB} MB.`;
   if (file.size === 0) return "That file is empty.";
   return null;
@@ -80,7 +80,7 @@ export default function ResumeUpload({ file, onChange, error }) {
         >
           <UploadCloud size={28} aria-hidden="true" className="text-indigo-300" />
           <span className="mt-3 text-sm font-medium text-white">Drop your resume here, or click to browse</span>
-          <span className="mt-1 text-xs text-slate-500">PDF, DOC or DOCX · up to {MAX_RESUME_MB} MB</span>
+          <span className="mt-1 text-xs text-slate-500">PDF or DOCX · up to {MAX_RESUME_MB} MB</span>
           <input
             ref={inputRef}
             id={inputId}

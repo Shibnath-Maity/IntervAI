@@ -1,135 +1,228 @@
-/**
- * MOCK interview service.
- *
- * No network requests are made and no endpoints are assumed. Interviews are kept
- * in memory and mirrored to sessionStorage so a page refresh doesn't lose them.
- *
- * When the backend exists, keep these four exports and their return shapes and
- * replace the bodies with real requests:
- *   createInterview(config)            -> interview
- *   getInterview(id)                   -> interview | null   (make async if needed)
- *   submitInterview(id, payload)       -> result
- *   getInterviewTitle(config)          -> string
- */
-import {
-  DOMAIN_QUESTIONS,
-  GENERIC_TECHNICAL,
-  HR_QUESTIONS,
-  JD_QUESTIONS,
-  RESUME_QUESTIONS,
-} from "../data/mockQuestions";
-import { QUESTION_COUNT_BY_DIFFICULTY } from "../data/interviewOptions";
 
-const STORAGE_KEY = "intervai:mock-interviews";
-const memory = {};
+import api from "./api";
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Convert frontend values into backend values
+const DIFFICULTY_MAP = {
+  Beginner: "easy",
+  Intermediate: "medium",
+  Advanced: "hard",
+};
 
-function readStore() {
-  try {
-    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) || "{}");
-  } catch {
-    return {};
-  }
-}
+const TYPE_MAP = {
+  Technical: "technical",
+  "HR / Behavioral": "hr",
+  Mixed: "mixed",
+};
 
-function save(interview) {
-  memory[interview.id] = interview;
-  try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...readStore(), [interview.id]: interview }));
-  } catch {
-    /* storage unavailable — the in-memory copy still works for this tab */
-  }
-}
+// Convert backend values into frontend values
+const DIFFICULTY_LABELS = {
+  easy: "Beginner",
+  medium: "Intermediate",
+  hard: "Advanced",
+};
 
-function interleave(a, b) {
-  const out = [];
-  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
-    if (a[i]) out.push(a[i]);
-    if (b[i]) out.push(b[i]);
-  }
-  return out;
-}
+const TYPE_LABELS = {
+  technical: "Technical",
+  hr: "HR / Behavioral",
+  mixed: "Mixed",
+};
 
+// Generate interview title
 export function getInterviewTitle(config) {
-  if (config.mode === "resume") return "Resume-Based Interview";
-  if (config.mode === "jd") return "Job Description Interview";
-  return `${config.domain} — ${config.type}`;
+  if (config.mode === "resume") {
+    return "Resume-Based Interview";
+  }
+
+  if (config.mode === "jd") {
+    return "Job Description-Based Interview";
+  }
+
+  return `${config.domain} Interview`;
 }
 
-export function buildQuestions(config) {
-  const count = QUESTION_COUNT_BY_DIFFICULTY[config.difficulty] ?? 5;
-  const lead =
-    config.mode === "resume"
-      ? RESUME_QUESTIONS.map((text) => ({ text, category: "Resume" }))
-      : config.mode === "jd"
-        ? JD_QUESTIONS.map((text) => ({ text, category: "Job fit" }))
-        : [];
+// Convert backend response into existing UI format
+function normalizeInterview(interview) {
+  return {
+    ...interview,
 
-  const technical = [...(DOMAIN_QUESTIONS[config.domain] ?? []), ...GENERIC_TECHNICAL].map((text) => ({
-    text,
-    category: "Technical",
-  }));
-  const hr = HR_QUESTIONS.map((text) => ({ text, category: "HR" }));
+    config: {
+      mode: interview.mode,
 
-  let rest;
-  if (config.type === "Technical") rest = technical;
-  else if (config.type === "HR / Behavioral") rest = hr;
-  else rest = interleave(technical, hr);
+      difficulty:
+        DIFFICULTY_LABELS[interview.difficulty],
 
-  return [...lead, ...rest].slice(0, count).map((question, index) => ({ id: `q${index + 1}`, ...question }));
-}
+      type:
+        TYPE_LABELS[interview.type],
 
-export async function createInterview(config) {
-  await wait(500);
-  const interview = {
-    id: `mock_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    config,
-    title: getInterviewTitle(config),
-    questions: buildQuestions(config),
-    createdAt: new Date().toISOString(),
+      domain: interview.domain,
+
+      resumeName: interview.resumeName,
+    },
+
+    questions: interview.questions.map((q) => ({
+      id: q.id,
+      text: q.question,
+      category: q.category,
+      difficulty: q.difficulty,
+      topic: q.topic,
+    })),
+
     result: null,
   };
-  save(interview);
-  return interview;
 }
 
-export function getInterview(id) {
-  return memory[id] ?? readStore()[id] ?? null;
-}
+// Create a real AI interview
+export async function createInterview(config) {
+  const payload = {
+    mode: config.mode,
 
-/**
- * PLACEHOLDER scoring: based only on answer length, so the results screen can be
- * built. Real scoring will come from the AI backend.
- */
-export async function submitInterview(id, { answers, durationSec }) {
-  await wait(700);
-  const interview = getInterview(id);
-  if (!interview) throw new Error("Interview not found");
+    difficulty:
+      DIFFICULTY_MAP[config.difficulty] ||
+      config.difficulty,
 
-  const wordCounts = answers.map((text) => (text.trim() ? text.trim().split(/\s+/).length : 0));
-  const answered = wordCounts.filter((count) => count > 0).length;
-  const perQuestion = wordCounts.map((count) => (count === 0 ? 0 : Math.min(95, 45 + count * 1.5)));
-  const average = perQuestion.length
-    ? perQuestion.reduce((sum, value) => sum + value, 0) / perQuestion.length
-    : 0;
-  const clamp = (value) => Math.max(0, Math.min(100, Math.round(value)));
-
-  const result = {
-    mock: true,
-    overall: clamp(average),
-    answered,
-    total: answers.length,
-    durationSec,
-    wordCounts,
-    breakdown: [
-      { label: "Technical Skills", value: clamp(average + 3) },
-      { label: "Communication", value: clamp(average - 2) },
-      { label: "Problem Solving", value: clamp(average + 1) },
-      { label: "Confidence", value: clamp(average - 5) },
-    ],
+    type:
+      TYPE_MAP[config.type] ||
+      config.type,
   };
 
-  save({ ...interview, result });
-  return result;
+  // General interview
+  if (config.mode === "general") {
+    payload.domain = config.domain;
+  }
+
+  // Job description-based interview
+  if (config.mode === "jd") {
+    payload.jobDescription =
+      config.jobDescription;
+  }
+
+  let response;
+
+  // Resume or JD interview with resume
+  if (config.file) {
+    const formData = new FormData();
+
+    Object.entries(payload).forEach(
+      ([key, value]) => {
+        if (value !== null && value !== undefined) {
+          formData.append(key, value);
+        }
+      }
+    );
+
+    formData.append("resume", config.file);
+
+    response = await api.post(
+      "/interviews",
+      formData
+    );
+
+  } else {
+    // General or JD interview without resume
+    response = await api.post(
+      "/interviews",
+      payload
+    );
+  }
+
+  return normalizeInterview(
+    response.data.interview
+  );
+}
+
+// Fetch individual interview from MongoDB
+export async function getInterview(id) {
+  try {
+    const response = await api.get(
+      `/interviews/${id}`
+    );
+
+    return normalizeInterview(
+      response.data.interview
+    );
+
+  } catch (error) {
+    if (error.response?.status === 404) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
+// Fetch interview history
+export async function getInterviewHistory() {
+  const response = await api.get("/interviews");
+
+  return response.data.interviews;
+}
+
+// Submit interview answers for real AI evaluation
+export async function submitInterview(
+  id,
+  { answers, durationSec }
+) {
+  const response = await api.post(
+    `/interviews/${id}/complete`,
+    {
+      answers,
+      durationSec,
+    },
+    {
+      timeout: 180000,
+    }
+  );
+
+  const result = response.data.result;
+
+  // Convert backend evaluation into frontend result format
+  return {
+    ...result,
+
+    // Overall score out of 100
+    overall: result.overallScore,
+
+    // Number of answered questions
+    answered: result.answered,
+
+    // Total number of questions
+    total: result.totalQuestions,
+
+    // Interview duration
+    durationSec: result.durationSec,
+
+    // Real AI evaluation, not mock evaluation
+    mock: false,
+
+    // Individual question scores in percentage
+    breakdown: result.evaluations.map(
+      (item, index) => ({
+        label: `Question ${index + 1}`,
+        value: item.score * 10,
+      })
+    ),
+
+    // Calculate word count for each answer
+    wordCounts: result.evaluations.map((item) => {
+      const answer = (
+        item.candidateAnswer || ""
+      ).trim();
+
+      return answer
+        ? answer.split(/\s+/).length
+        : 0;
+    }),
+
+    // Detailed AI evaluation
+    evaluations: result.evaluations,
+
+    // Overall AI feedback
+    strengths: result.strengths,
+
+    weaknesses: result.weaknesses,
+
+    recommendations: result.recommendations,
+
+    completedAt: result.completedAt,
+  };
 }

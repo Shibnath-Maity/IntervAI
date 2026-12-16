@@ -4,7 +4,7 @@ const cors = require("cors");
 
 const authRoutes = require("./routes/authRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
-
+const interviewRoutes = require("./routes/interviewRoutes");
 const protect = require("./middleware/authMiddleware");
 const User = require("./models/User");
 
@@ -80,7 +80,7 @@ app.get("/api/auth/me", protect, async (req, res) => {
 // ================================
 
 app.use("/api/dashboard", protect, dashboardRoutes);
-
+app.use("/api/interviews", interviewRoutes);
 // ================================
 // 404 HANDLER
 // ================================

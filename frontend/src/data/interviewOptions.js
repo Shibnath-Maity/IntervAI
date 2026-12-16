@@ -1,4 +1,3 @@
-/** Options and limits for the New Interview form. Plain data — no backend involved. */
 
 export const DOMAINS = [
   "Frontend Development",
@@ -8,20 +7,37 @@ export const DOMAINS = [
   "System Design",
   "Data Science & ML",
   "DevOps & Cloud",
+  "Generative AI",
+  "AI Engineering",
 ];
 
-export const DIFFICULTIES = ["Beginner", "Intermediate", "Advanced"];
+export const DIFFICULTIES = [
+  "Beginner",
+  "Intermediate",
+  "Advanced"
+];
 
-export const INTERVIEW_TYPES = ["Technical", "HR / Behavioral", "Mixed"];
+export const INTERVIEW_TYPES = [
+  "Technical",
+  "HR / Behavioral",
+  "Mixed"
+];
 
 export const QUESTION_COUNT_BY_DIFFICULTY = {
-  Beginner: 4,
-  Intermediate: 5,
-  Advanced: 6,
+  Beginner: 5,
+  Intermediate: 8,
+  Advanced: 10,
 };
 
-export const RESUME_ACCEPT = ".pdf,.doc,.docx";
-export const RESUME_EXTENSIONS = ["pdf", "doc", "docx"];
+export const RESUME_ACCEPT = ".pdf,.docx";
+
+export const RESUME_EXTENSIONS = [
+  "pdf",
+  "docx"
+];
+
 export const MAX_RESUME_MB = 5;
-export const MIN_JD_CHARS = 50;
-export const MAX_JD_CHARS = 5000;
+
+export const MIN_JD_CHARS = 30;
+
+export const MAX_JD_CHARS = 15000;
